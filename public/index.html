@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #c8f135;
+    --accent2: #ff4d4d;
+    --text: #f0f0f0;
+    --muted: #666;
+    --mono: 'Space Mono', monospace;
+    --display: 'Bebas Neue', cursive;
+    --body: 'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* ── VIEWS ── */
+  .view { display: none; min-height: 100vh; }
+  .view.active { display: block; }
+
+  /* ── PUBLIC VIEW ── */
+  #public-view {
+    display: none;
+    flex-direction: column;
+  }
+  #public-view.active { display: flex; }
+
+  .vault-header {
+    padding: 3rem 4rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+
+  .vault-logo {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1;
+  }
+
+  .vault-logo .label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .vault-logo h1 {
+    font-family: var(--display);
+    font-size: clamp(3rem, 8vw, 6rem);
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  .header-meta {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 2;
+  }
+
+  #file-count-badge {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--bg);
+    padding: 0.15rem 0.5rem;
+    font-weight: 700;
+    border-radius: 2px;
+  }
+
+  /* Marquee strip */
+  .marquee-strip {
+    background: var(--accent);
+    padding: 0.4rem 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .marquee-inner {
+    display: inline-block;
+    animation: marquee 20s linear infinite;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--bg);
+    letter-spacing: 0.2em;
+  }
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* Main content */
+  .vault-main {
+    flex: 1;
+    padding: 3rem 4rem;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .section-header h2 {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .section-header::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* File grid */
+  .file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .file-card {
+    background: var(--surface);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    transition: background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .file-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.2s;
+  }
+
+  .file-card:hover { background: var(--surface2); }
+  .file-card:hover::before { transform: scaleY(1); }
+
+  .file-icon {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+  }
+
+  .file-info { flex: 1; }
+
+  .file-name {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    word-break: break-all;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+  }
+
+  .file-meta {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    display: flex;
+    gap: 1rem;
+  }
+
+  .btn-download {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .btn-download:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* Empty state */
+  .empty-state {
+    grid-column: 1 / -1;
+    padding: 5rem 2rem;
+    text-align: center;
+    border: 1px dashed var(--border);
+  }
+
+  .empty-state .big-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.3; }
+  .empty-state p { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+
+  /* Loading */
+  .loading {
+    grid-column: 1 / -1;
+    padding: 4rem;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Footer */
+  .vault-footer {
+    padding: 1.5rem 4rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .vault-footer p {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .admin-link {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--border);
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    transition: color 0.15s;
+  }
+
+  .admin-link:hover { color: var(--muted); }
+
+  /* ── LOGIN VIEW ── */
+  #login-view {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--bg);
+    padding: 2rem;
+  }
+
+  #login-view.active { display: flex; }
+
+  .login-box {
+    width: 100%;
+    max-width: 400px;
+    border: 1px solid var(--border);
+    padding: 3rem;
+    position: relative;
+    animation: fadeUp 0.4s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .login-box::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: 2rem; right: 2rem;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .login-title {
+    font-family: var(--display);
+    font-size: 3rem;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+  }
+
+  .login-sub {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    margin-bottom: 2.5rem;
+  }
+
+  .form-group {
+    margin-bottom: 1.5rem;
+  }
+
+  .form-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    margin-bottom: 0.5rem;
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 0.75rem 1rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 0.9rem;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .error-msg {
+    margin-top: 1rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--accent2);
+    text-align: center;
+    min-height: 1rem;
+  }
+
+  .back-link {
+    display: block;
+    margin-top: 1.5rem;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+
+  .back-link:hover { color: var(--text); }
+
+  /* ── ADMIN VIEW ── */
+  #admin-view {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  #admin-view.active { display: flex; }
+
+  .admin-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 4rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .admin-badge {
+    background: var(--accent);
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 0.2rem 0.6rem;
+    border-radius: 2px;
+  }
+
+  .admin-brand h2 {
+    font-family: var(--display);
+    font-size: 1.8rem;
+    color: var(--text);
+  }
+
+  .admin-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-danger:hover { background: var(--accent2); color: white; }
+
+  .admin-main {
+    flex: 1;
+    padding: 3rem 4rem;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    padding: 4rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(200, 241, 53, 0.03);
+  }
+
+  .drop-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .drop-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+
+  .drop-zone h3 {
+    font-family: var(--display);
+    font-size: 2rem;
+    color: var(--text);
+    margin-bottom: 0.5rem;
+  }
+
+  .drop-zone p {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* Upload progress */
+  .upload-queue {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .upload-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    animation: fadeUp 0.2s ease;
+  }
+
+  .upload-item-name {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .upload-item-status {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 2px;
+  }
+
+  .status-uploading { background: rgba(200, 241, 53, 0.15); color: var(--accent); }
+  .status-done { background: rgba(200, 241, 53, 0.2); color: var(--accent); }
+  .status-error { background: rgba(255, 77, 77, 0.15); color: var(--accent2); }
+
+  .progress-bar-wrap {
+    width: 80px;
+    height: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s;
+  }
+
+  /* Admin file list */
+  .admin-file-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--border);
+  }
+
+  .admin-file-table th {
+    background: var(--surface2);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-file-table td {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    vertical-align: middle;
+  }
+
+  .admin-file-table tr:last-child td { border-bottom: none; }
+  .admin-file-table tr:hover td { background: var(--surface); }
+
+  .td-name { color: var(--text); font-weight: 700; }
+  .td-size, .td-date { color: var(--muted); }
+
+  .btn-delete {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-delete:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+
+  .toast {
+    background: var(--surface2);
+    border-left: 3px solid var(--accent);
+    padding: 0.75rem 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text);
+    animation: slideIn 0.3s ease;
+    pointer-events: all;
+  }
+
+  .toast.error { border-left-color: var(--accent2); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes slideOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(20px); }
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .vault-header, .vault-main, .vault-footer,
+    .admin-header, .admin-main { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .vault-header { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+    .header-meta { text-align: left; }
+    .file-grid { grid-template-columns: 1fr; }
+    .admin-file-table { font-size: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── PUBLIC VIEW ── -->
+<div id="public-view" class="view active">
+  <header class="vault-header">
+    <div class="vault-logo">
+      <span class="label">// PRIVATE DIGITAL</span>
+      <h1>VAULT</h1>
+    </div>
+    <div class="header-meta">
+      <div>FILES AVAILABLE: <span id="file-count-badge">—</span></div>
+      <div>STATUS: <span style="color: var(--accent)">● ONLINE</span></div>
+    </div>
+  </header>
+
+  <div class="marquee-strip">
+    <span class="marquee-inner">
+      ⬡ SECURE FILE DISTRIBUTION &nbsp;&nbsp; ⬡ CLICK TO DOWNLOAD &nbsp;&nbsp; ⬡ NO SIGN-UP REQUIRED &nbsp;&nbsp; ⬡ SELF-HOSTED VAULT &nbsp;&nbsp; ⬡ SECURE FILE DISTRIBUTION &nbsp;&nbsp; ⬡ CLICK TO DOWNLOAD &nbsp;&nbsp; ⬡ NO SIGN-UP REQUIRED &nbsp;&nbsp; ⬡ SELF-HOSTED VAULT &nbsp;&nbsp;
+    </span>
+  </div>
+
+  <main class="vault-main">
+    <div class="section-header">
+      <h2>Available Files</h2>
+    </div>
+    <div class="file-grid" id="file-grid">
+      <div class="loading"><span class="spinner"></span> Scanning vault...</div>
+    </div>
+  </main>
+
+  <footer class="vault-footer">
+    <p>VAULT &mdash; Self-hosted file distribution</p>
+    <a href="/admin" class="admin-link" id="admin-nav">[ admin ]</a>
+  </footer>
+</div>
+
+<!-- ── LOGIN VIEW ── -->
+<div id="login-view" class="view">
+  <div class="login-box">
+    <div class="login-title">ADMIN</div>
+    <div class="login-sub">// VAULT CONTROL PANEL</div>
+    <div class="form-group">
+      <label class="form-label" for="password-input">ADMIN PASSWORD</label>
+      <input type="password" id="password-input" class="form-input" placeholder="Enter password..." autocomplete="current-password">
+    </div>
+    <button class="btn-primary" id="login-btn">UNLOCK VAULT</button>
+    <div class="error-msg" id="login-error"></div>
+    <a href="/" class="back-link">← Back to vault</a>
+  </div>
+</div>
+
+<!-- ── ADMIN VIEW ── -->
+<div id="admin-view" class="view">
+  <header class="admin-header">
+    <div class="admin-brand">
+      <h2>VAULT</h2>
+      <span class="admin-badge">ADMIN</span>
+    </div>
+    <div class="admin-actions">
+      <button class="btn-ghost" onclick="showView('public')">VIEW PUBLIC SIDE</button>
+      <button class="btn-danger" id="logout-btn">LOCK VAULT</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Upload zone -->
+    <div>
+      <div class="section-header"><h2>Upload Files</h2></div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" multiple>
+        <div class="drop-icon">⬡</div>
+        <h3>DROP FILES HERE</h3>
+        <p>or click to browse &mdash; any file type, up to 2GB each</p>
+      </div>
+      <div class="upload-queue" id="upload-queue"></div>
+    </div>
+
+    <!-- File manager -->
+    <div>
+      <div class="section-header"><h2>Manage Files</h2></div>
+      <table class="admin-file-table" id="admin-file-table">
+        <thead>
+          <tr>
+            <th>FILENAME</th>
+            <th>SIZE</th>
+            <th>UPLOADED</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody id="admin-file-tbody">
+          <tr><td colspan="4" class="loading"><span class="spinner"></span> Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+let isAuthenticated = false;
+const path = window.location.pathname;
+
+// ── UTILS ──────────────────────────────────────────────────────────────────
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function fileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const icons = { zip: '🗜', gz: '🗜', tar: '🗜', pdf: '📄', mp4: '🎬', mkv: '🎬', mp3: '🎵', jpg: '🖼', png: '🖼', exe: '⚙', dmg: '⚙', apk: '📱' };
+  return icons[ext] || '📦';
+}
+
+function toast(msg, type = 'success') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast' + (type === 'error' ? ' error' : '');
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.animation = 'slideOut 0.3s ease forwards';
+    setTimeout(() => el.remove(), 300);
+  }, 3000);
+}
+
+// ── ROUTING ────────────────────────────────────────────────────────────────
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(name + '-view').classList.add('active');
+}
+
+async function initRoute() {
+  const status = await fetch('/api/auth-status').then(r => r.json());
+  isAuthenticated = status.authenticated;
+
+  if (path === '/admin' || path === '/admin/') {
+    if (isAuthenticated) {
+      showView('admin');
+      loadAdminFiles();
+    } else {
+      showView('login');
+    }
+  } else {
+    showView('public');
+    loadPublicFiles();
+  }
+}
+
+// ── PUBLIC GALLERY ─────────────────────────────────────────────────────────
+async function loadPublicFiles() {
+  const grid = document.getElementById('file-grid');
+  try {
+    const files = await fetch('/api/files').then(r => r.json());
+    document.getElementById('file-count-badge').textContent = files.length;
+
+    if (files.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <div class="big-icon">🔒</div>
+          <p>NO FILES IN VAULT YET</p>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = files.map(f => `
+      <div class="file-card">
+        <div style="display:flex;align-items:center;gap:1rem">
+          <div class="file-icon">${fileIcon(f.name)}</div>
+          <div class="file-info">
+            <div class="file-name">${f.name}</div>
+            <div class="file-meta">
+              <span>${formatSize(f.size)}</span>
+              <span>${formatDate(f.modified)}</span>
+            </div>
+          </div>
+        </div>
+        <a href="/download/${encodeURIComponent(f.name)}" class="btn-download" download>
+          ↓ DOWNLOAD
+        </a>
+      </div>
+    `).join('');
+  } catch (err) {
+    grid.innerHTML = `<div class="empty-state"><p>ERROR LOADING FILES</p></div>`;
+  }
+}
+
+// ── LOGIN ──────────────────────────────────────────────────────────────────
+document.getElementById('login-btn').addEventListener('click', async () => {
+  const pw = document.getElementById('password-input').value;
+  const btn = document.getElementById('login-btn');
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'CHECKING...';
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    });
+    const data = await res.json();
+    if (data.success) {
+      isAuthenticated = true;
+      showView('admin');
+      loadAdminFiles();
+    } else {
+      errEl.textContent = '✗ INVALID PASSWORD';
+    }
+  } catch {
+    errEl.textContent = '✗ CONNECTION ERROR';
+  }
+  btn.disabled = false;
+  btn.textContent = 'UNLOCK VAULT';
+});
+
+document.getElementById('password-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('login-btn').click();
+});
+
+// ── LOGOUT ─────────────────────────────────────────────────────────────────
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  isAuthenticated = false;
+  window.location.href = '/';
+});
+
+// ── ADMIN FILES ────────────────────────────────────────────────────────────
+async function loadAdminFiles() {
+  const tbody = document.getElementById('admin-file-tbody');
+  try {
+    const files = await fetch('/api/files').then(r => r.json());
+    if (files.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;font-family:var(--mono);font-size:.7rem;color:var(--muted);padding:2rem">No files yet — upload something!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = files.map(f => `
+      <tr>
+        <td class="td-name">${f.name}</td>
+        <td class="td-size">${formatSize(f.size)}</td>
+        <td class="td-date">${formatDate(f.modified)}</td>
+        <td>
+          <button class="btn-delete" onclick="deleteFile('${f.name}')">DELETE</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--accent2);font-family:var(--mono);font-size:.7rem;padding:1rem">Error loading files</td></tr>';
+  }
+}
+
+async function deleteFile(name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  const res = await fetch(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  if (res.ok) { toast(`Deleted: ${name}`); loadAdminFiles(); }
+  else toast('Delete failed', 'error');
+}
+
+// ── UPLOAD ─────────────────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  uploadFiles(e.dataTransfer.files);
+});
+
+fileInput.addEventListener('change', () => { uploadFiles(fileInput.files); fileInput.value = ''; });
+
+function uploadFiles(fileList) {
+  Array.from(fileList).forEach(file => uploadSingle(file));
+}
+
+function uploadSingle(file) {
+  const queue = document.getElementById('upload-queue');
+  const id = 'upload-' + Date.now() + Math.random().toString(36).slice(2);
+
+  const item = document.createElement('div');
+  item.className = 'upload-item';
+  item.id = id;
+  item.innerHTML = `
+    <div class="upload-item-name">${file.name}</div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="pb-${id}" style="width:0%"></div></div>
+    <span class="upload-item-status status-uploading" id="st-${id}">UPLOADING</span>
+  `;
+  queue.appendChild(item);
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload');
+
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      document.getElementById(`pb-${id}`).style.width = pct + '%';
+    }
+  };
+
+  xhr.onload = () => {
+    const statusEl = document.getElementById(`st-${id}`);
+    const pbEl = document.getElementById(`pb-${id}`);
+    if (xhr.status === 200) {
+      pbEl.style.width = '100%';
+      statusEl.textContent = '✓ DONE';
+      statusEl.className = 'upload-item-status status-done';
+      toast(`Uploaded: ${file.name}`);
+      loadAdminFiles();
+      setTimeout(() => document.getElementById(id)?.remove(), 4000);
+    } else {
+      statusEl.textContent = '✗ ERROR';
+      statusEl.className = 'upload-item-status status-error';
+      toast(`Upload failed: ${file.name}`, 'error');
+    }
+  };
+
+  xhr.onerror = () => {
+    const statusEl = document.getElementById(`st-${id}`);
+    if (statusEl) { statusEl.textContent = '✗ ERROR'; statusEl.className = 'upload-item-status status-error'; }
+    toast(`Upload failed: ${file.name}`, 'error');
+  };
+
+  xhr.send(formData);
+}
+
+// ── ADMIN NAV LINK ─────────────────────────────────────────────────────────
+document.getElementById('admin-nav').addEventListener('click', e => {
+  e.preventDefault();
+  window.history.pushState({}, '', '/admin');
+  if (isAuthenticated) { showView('admin'); loadAdminFiles(); }
+  else showView('login');
+});
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+initRoute();
+</script>
+</body>
+</html>
